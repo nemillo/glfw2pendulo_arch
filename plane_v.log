@@ -1,26 +1,26 @@
 vertices.size(): 75
- Vertex[0]: -2   -2   0
- Vertex[1]: -1   -2   0
- Vertex[2]: 0   -2   0
- Vertex[3]: 1   -2   0
- Vertex[4]: 2   -2   0
- Vertex[5]: -2   -1   0
- Vertex[6]: -1   -1   0
- Vertex[7]: 0   -1   0
- Vertex[8]: 1   -1   0
- Vertex[9]: 2   -1   0
+ Vertex[0]: -2   0   -2
+ Vertex[1]: -1   0   -2
+ Vertex[2]: 0   0   -2
+ Vertex[3]: 1   0   -2
+ Vertex[4]: 2   0   -2
+ Vertex[5]: -2   0   -1
+ Vertex[6]: -1   0   -1
+ Vertex[7]: 0   0   -1
+ Vertex[8]: 1   0   -1
+ Vertex[9]: 2   0   -1
  Vertex[10]: -2   0   0
  Vertex[11]: -1   0   0
  Vertex[12]: 0   0   0
  Vertex[13]: 1   0   0
  Vertex[14]: 2   0   0
- Vertex[15]: -2   1   0
- Vertex[16]: -1   1   0
- Vertex[17]: 0   1   0
- Vertex[18]: 1   1   0
- Vertex[19]: 2   1   0
- Vertex[20]: -2   2   0
- Vertex[21]: -1   2   0
- Vertex[22]: 0   2   0
- Vertex[23]: 1   2   0
- Vertex[24]: 2   2   0
+ Vertex[15]: -2   0   1
+ Vertex[16]: -1   0   1
+ Vertex[17]: 0   0   1
+ Vertex[18]: 1   0   1
+ Vertex[19]: 2   0   1
+ Vertex[20]: -2   0   2
+ Vertex[21]: -1   0   2
+ Vertex[22]: 0   0   2
+ Vertex[23]: 1   0   2
+ Vertex[24]: 2   0   2

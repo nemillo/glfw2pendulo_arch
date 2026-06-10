@@ -19,8 +19,8 @@
 #define PH_LOG_FILE "ph.log"
 
 const float gravity = 9.80665f;
-const float R = 0.5f;
-const glm::vec3 puntofijo = glm::vec3(0.0f, 0.0f, 4.0f);
+const float R = 0.2f;
+const glm::vec3 puntofijo = glm::vec3(0.0f, 4.0f, 0.0f);
 const float L = 2.0f;
 const float theta0 = glm::pi<float>() / 4;
 
@@ -52,13 +52,104 @@ bool restart_gl_log() {
   log_file.close();
   return true;
 }
+// Camera state variables
+glm::vec3 cameraPos = glm::vec3(0.0f, 10.0f, 10.0f);
+glm::vec3 cameraTarget = glm::vec3(0.0f, 0.0f, 0.0f);
+glm::vec3 cameraUp = glm::vec3(0.0f, 1.0f, 0.0f);
+
+float radius = 5.0f;
+float yaw = -90.0f;
+float pitch = 0.0f;
+
+bool leftMouseButtonPressed = false;
+bool rightMouseButtonPressed = false;
+double lastX = 0.0, lastY = 0.0;
+
+// Mouse Button Callback
+void mouseButtonCallback(GLFWwindow *window, int button, int action, int mods) {
+  if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS) {
+    leftMouseButtonPressed = true;
+    glfwGetCursorPos(window, &lastX, &lastY);
+  } else if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE) {
+    leftMouseButtonPressed = false;
+  }
+
+  if (button == GLFW_MOUSE_BUTTON_RIGHT && action == GLFW_PRESS) {
+    rightMouseButtonPressed = true;
+    glfwGetCursorPos(window, &lastX, &lastY);
+  } else if (button == GLFW_MOUSE_BUTTON_RIGHT && action == GLFW_RELEASE) {
+    rightMouseButtonPressed = false;
+  }
+}
+
+// Cursor Position Callback (Orbit and Pan)
+void cursorPosCallback(GLFWwindow *window, double xpos, double ypos) {
+  float xoffset = static_cast<float>(xpos - lastX);
+  float yoffset = static_cast<float>(
+      lastY - ypos); // Reversed since y-coordinates go from bottom to top
+  lastX = xpos;
+  lastY = ypos;
+
+  if (leftMouseButtonPressed) {
+    // Orbit (Rotate)
+    float sensitivity = 0.1f;
+    yaw += xoffset * sensitivity;
+    pitch += yoffset * sensitivity;
+
+    if (pitch > 89.0f)
+      pitch = 89.0f;
+    if (pitch < -89.0f)
+      pitch = -89.0f;
+
+    glm::vec3 front;
+    front.x = cos(glm::radians(yaw)) * cos(glm::radians(pitch));
+    front.y = sin(glm::radians(pitch));
+    front.z = sin(glm::radians(yaw)) * cos(glm::radians(pitch));
+    cameraPos = cameraTarget + radius * glm::normalize(front);
+  } else if (rightMouseButtonPressed) {
+    // Pan
+    float panSpeed = 0.005f;
+    glm::vec3 cameraFront = glm::normalize(cameraTarget - cameraPos);
+    glm::vec3 cameraRight = glm::normalize(glm::cross(cameraFront, cameraUp));
+    glm::vec3 actualCameraUp =
+        glm::normalize(glm::cross(cameraRight, cameraFront));
+
+    glm::vec3 translation = -cameraRight * (xoffset * panSpeed) +
+                            -actualCameraUp * (yoffset * panSpeed);
+    cameraPos += translation;
+    cameraTarget += translation;
+  }
+}
+
+// Scroll Callback (Zoom)
+void scrollCallback(GLFWwindow *window, double xoffset, double yoffset) {
+  // Dolly Zoom
+  float zoomSpeed = 0.5f;
+  glm::vec3 front = glm::normalize(cameraTarget - cameraPos);
+  cameraPos += front * (static_cast<float>(yoffset) * zoomSpeed);
+  radius = glm::length(cameraTarget - cameraPos);
+}
 
 /* we will tell GLFW to run this function whenever it finds an error */
 void glfw_error_callback(int error, const char *description) {}
 
-// Function prototypes
+// Is called whenever a key is pressed/released via GLFW
 void key_callback(GLFWwindow *window, int key, int scancode, int action,
-                  int mode);
+                  int mode) {
+  if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)
+    glfwSetWindowShouldClose(window, GL_TRUE);
+
+  if (key == GLFW_KEY_1 && action == GLFW_PRESS)
+    cameraPos = glm::vec3(0.0f, 10.0f, 10.0f);
+  if (key == GLFW_KEY_2 && action == GLFW_PRESS)
+    cameraPos = glm::vec3(-10.0f, 0.0f, 0.0f);
+  if (key == GLFW_KEY_3 && action == GLFW_PRESS)
+    cameraPos = glm::vec3(10.0f, 0.0f, 0.0f);
+  if (key == GLFW_KEY_4 && action == GLFW_PRESS)
+    cameraPos = glm::vec3(0.0f, 0.0f, 10.0f);
+  if (key == GLFW_KEY_5 && action == GLFW_PRESS)
+    cameraPos = glm::vec3(10.f, 4.0f, 2.0f);
+}
 // keep track of window size for things like the viewport and the mouse cursor
 float g_gl_width = 1024.0;
 float g_gl_height = 800.0;
@@ -77,20 +168,19 @@ void updateAcceleration(Sphere &sphere) {
                           sphere.getPosition().y - puntofijo.y,
                           sphere.getPosition().z - puntofijo.z);
   float theta = glm::atan((sphere.getPosition().x - puntofijo.x) /
-                          (puntofijo.z - sphere.getPosition().z));
+                          (puntofijo.y - sphere.getPosition().y));
   // glm::vec3 thetavel = glm::cross(r,sphere.getVelocity());
   glm::vec3 thetavel =
-      glm::vec3(0.0f, glm::length(sphere.getVelocity()) / L, 0.0f);
+      glm::vec3(0.0f, 0.0f, glm::length(sphere.getVelocity()) / L);
   float T = sphere.getMass() * gravity * glm::cos(theta) +
-            sphere.getMass() * L * thetavel.y * thetavel.y;
+            sphere.getMass() * L * thetavel.z * thetavel.z;
   float Ft = -sphere.getMass() * gravity * glm::sin(theta);
   float Fn = -T + sphere.getMass() * gravity * glm::cos(theta);
 
   totalForce.x = Fn * glm::sin(theta) + Ft * glm::cos(theta);
-  totalForce.y = 0.0f;
-  totalForce.z = -Fn * glm::cos(theta) + Ft * glm::sin(theta);
+  totalForce.y = -Fn * glm::cos(theta) + Ft * glm::sin(theta);
+  totalForce.z = 0.0f;
   sphere.setAcceleration(totalForce / (sphere.getMass()));
-
   ph_log_file.open(PH_LOG_FILE, std::ios::app);
   ph_log_file << "Position: " << sphere.getPosition().x << "  "
               << sphere.getPosition().y << "  " << sphere.getPosition().z
@@ -368,6 +458,10 @@ int main() {
   // Set the required callback functions
   glfwSetKeyCallback(window, key_callback);
 
+  glfwSetMouseButtonCallback(window, mouseButtonCallback);
+  glfwSetCursorPosCallback(window, cursorPosCallback);
+  glfwSetScrollCallback(window, scrollCallback);
+
   // Load OpenGL functions, gladLoadGL returns the loaded version, 0 on error.
   int version = gladLoadGL(glfwGetProcAddress);
   if (version == 0) {
@@ -399,8 +493,8 @@ int main() {
   GLuint vp = glGetAttribLocation(shader_programme, "vp");
   sphere1.init(vp, R);
   sphere1.setMass(1.0f);
-  sphere1.setPosition(glm::vec3(puntofijo.x + L * glm::sin(theta0), 0.0f,
-                                puntofijo.z - L * glm::cos(theta0)));
+  sphere1.setPosition(glm::vec3(puntofijo.x + L * glm::sin(theta0),
+                                puntofijo.y - L * glm::cos(theta0), 0.0f));
   sphere1.setVelocity(glm::vec3(0.0f, 0.0f, 0.0f));
   updateAcceleration(sphere1);
 
@@ -409,19 +503,6 @@ int main() {
   line1.init(vp, puntofijo, sphere1.getPosition());
 
   GLint uniModel = glGetUniformLocation(shader_programme, "model");
-
-  // Set up projection
-  glm::mat4 view =
-      glm::lookAt(glm::vec3(0.0f, -10.0f, 10.0f), glm::vec3(0.0f, 0.0f, 0.0f),
-                  glm::vec3(0.0f, 0.0f, 1.0f));
-
-  GLint uniView = glGetUniformLocation(shader_programme, "view");
-  glUniformMatrix4fv(uniView, 1, GL_FALSE, glm::value_ptr(view));
-
-  glm::mat4 proj = glm::perspective(glm::radians(45.0f),
-                                    g_gl_width / g_gl_height, 1.0f, 20.0f);
-  GLint uniProj = glGetUniformLocation(shader_programme, "proj");
-  glUniformMatrix4fv(uniProj, 1, GL_FALSE, glm::value_ptr(proj));
 
   // Game loop
   while (!glfwWindowShouldClose(window)) {
@@ -433,15 +514,29 @@ int main() {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glViewport(0, 0, g_gl_width, g_gl_height);
 
+    glm::mat4 view = glm::lookAt(cameraPos, cameraTarget, cameraUp);
+
+    GLint uniView = glGetUniformLocation(shader_programme, "view");
+    glUniformMatrix4fv(uniView, 1, GL_FALSE, glm::value_ptr(view));
+
+    glm::mat4 proj = glm::perspective(glm::radians(45.0f),
+                                      g_gl_width / g_gl_height, 1.0f, 20.0f);
+    GLint uniProj = glGetUniformLocation(shader_programme, "proj");
+    glUniformMatrix4fv(uniProj, 1, GL_FALSE, glm::value_ptr(proj));
+
     glm::mat4 model = glm::mat4(1.0f);
     glUniformMatrix4fv(
         uniModel, 1, GL_FALSE,
         glm::value_ptr(model)); // sets the uniform matrix model in shader
     plane1.draw();
-    line1.init(vp, puntofijo, sphere1.getPosition());
-    line1.draw();
 
     IntegrateEuler(sphere1, frame_time);
+
+    line1.init(vp, puntofijo, sphere1.getPosition());
+    // glm::mat4 model_line = glm::mat4(1.0f);
+    // model_line = glm::translate(model_line, sphere1.getPosition());
+    // glUniformMatrix4fv(uniModel, 1, GL_FALSE, glm::value_ptr(model_line));
+    line1.draw();
 
     glm::mat4 model1 = glm::mat4(1.0f);
     model1 = glm::translate(model1, sphere1.getPosition());
@@ -453,9 +548,9 @@ int main() {
 
     // update other events like input handling
     glfwPollEvents();
-    if (GLFW_PRESS == glfwGetKey(window, GLFW_KEY_ESCAPE)) {
-      glfwSetWindowShouldClose(window, 1);
-    }
+    // if (GLFW_PRESS == glfwGetKey(window, GLFW_KEY_ESCAPE)) {
+    //   glfwSetWindowShouldClose(window, 1);
+    // }
 
     // put the stuff we've been drawing onto the display
     glfwSwapBuffers(window);
@@ -487,11 +582,4 @@ int main() {
   plane1.cleanup();
   line1.cleanup();
   return 0;
-}
-
-// Is called whenever a key is pressed/released via GLFW
-void key_callback(GLFWwindow *window, int key, int scancode, int action,
-                  int mode) {
-  if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)
-    glfwSetWindowShouldClose(window, GL_TRUE);
 }
